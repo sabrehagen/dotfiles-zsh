@@ -71,6 +71,9 @@ export ZVM_INSTALL=$HOME/.zvm/self
 export PATH=$PATH:$HOME/.zvm/bin
 export PATH=$PATH:$ZVM_INSTALL
 
+# Host that runs server-only services
+export SERVER_HOSTNAME=erika
+
 # Set ssh socket path
 export SSH_AUTH_SOCK=/tmp/ssh-agent.sock
 
