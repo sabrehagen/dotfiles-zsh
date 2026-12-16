@@ -8,7 +8,7 @@ umask 002
 export DISPLAY=$DESKTOP_ENVIRONMENT_X_DISPLAY
 
 # Set hostname
-export HOSTNAME=${DESKTOP_ENVIRONMENT_HOSTNAME:-$(hostname)}
+export HOSTNAME=$(hostname)
 
 # Export xdg user config directory
 export XDG_CONFIG_DIR=$HOME/.config
@@ -72,7 +72,7 @@ export PATH=$PATH:$HOME/.zvm/bin
 export PATH=$PATH:$ZVM_INSTALL
 
 # Host that runs server-only services
-export SERVER_HOSTNAME=erika
+export SERVER_HOSTNAME=erika-desktop-environment
 
 # Set ssh socket path
 export SSH_AUTH_SOCK=/tmp/ssh-agent.sock
