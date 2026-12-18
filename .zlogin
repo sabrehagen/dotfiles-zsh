@@ -23,7 +23,7 @@ if [ -d /mnt/host ]; then
 elif echo $HOSTNAME | grep -q linux; then
   ascii x86
 else
-  ascii $HOSTNAME
+  ascii ${HOSTNAME/desktop-environment/de}
 fi
 
 # Print container build info if present
