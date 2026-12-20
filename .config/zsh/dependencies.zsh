@@ -1,47 +1,51 @@
 install_apt_get_packages() {
-  sudo apt-get install -qq \
-    apt-file \
-    apt-utils \
-    bat \
-    build-essential \
-    curl \
-    docker-compose \
-    figlet \
-    fonts-font-awesome \
-    fonts-noto-color-emoji \
-    htop \
-    jq \
-    keychain \
-    make \
-    nala \
-    nano \
-    ncdu \
-    net-tools \
-    openssl \
-    python3 \
-    python3-pip \
-    python3-libtmux \
-    ruby \
-    sudo \
-    tmux \
-    tree \
-    unzip \
-    vcsh \
-    wget \
-    xz-utils \
-    zsh
+  local packages=(
+    bat
+    bc
+    colorized-logs
+    curl
+    figlet
+    grc
+    htop
+    jq
+    keychain
+    libatomic1
+    nano
+    ncdu
+    python3-libtmux
+    ripgrep
+    tmux
+    tree
+    unzip
+    vcsh
+    wget
+    xz-utils
+  )
 
-  # Update apt-get package system path references to userspace path references
-  # find $HOME/.apt/usr/bin -type f -exec grep -Il . {} \; | \
-  #   xargs sed -i "s;#\!/usr/bin/python3;#\!$HOME/.apt/usr/bin/python3;"
-
-  # Set sudo binary permissions
-  # chmod +s $HOME/.apt/usr/bin/sudo && \
-  #   chown root:root $HOME/.apt/usr/bin/sudo
+  if sudo --non-interactive true 2>/dev/null; then
+    sudo apt-get update -qq && \
+      sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -qq "${packages[@]}"
+  else
+    if command -v apt-get-userspace >/dev/null; then
+      apt-get-userspace "${packages[@]}"
+    else
+      local tmp_apt=$(mktemp)
+      curl --fail --location --show-error --silent \
+        --output $tmp_apt \
+        https://raw.githubusercontent.com/sabrehagen/dotfiles-scripts/master/.local/bin/apt-get-userspace
+      chmod +x $tmp_apt
+      $tmp_apt "${packages[@]}"
+      rm --force $tmp_apt
+    fi
+    source $HOME/.zshenv
+  fi
 }
 
 install_dotfiles() {
+  vcsh clone https://github.com/sabrehagen/dotfiles-vcsh
+
   vcsh clone https://github.com/sabrehagen/dotfiles-git &
+  vcsh clone https://github.com/sabrehagen/dotfiles-grc &
   vcsh clone https://github.com/sabrehagen/dotfiles-htop &
   vcsh clone https://github.com/sabrehagen/dotfiles-nano &
   vcsh clone https://github.com/sabrehagen/dotfiles-scripts &
@@ -52,25 +56,40 @@ install_dotfiles() {
 }
 
 install_github_releases() {
-  wget -qnv -O $HOME/dra.deb https://github.com/devmatteini/dra/releases/download/0.6.2/dra_0.6.2-1_amd64.deb && \
-    dpkg-deb -x $HOME/dra.deb $HOME/.apt && \
+  local dra_version=$(curl --fail --head --location --output /dev/null --silent --write-out '%{url_effective}' https://github.com/devmatteini/dra/releases/latest | xargs basename)
+  curl --fail --location --show-error --silent \
+    --output $HOME/dra.deb \
+    https://github.com/devmatteini/dra/releases/download/$dra_version/dra_${dra_version}-1_amd64.deb && \
+    mkdir --parents $HOME/.apt && \
+    dpkg-deb --extract $HOME/dra.deb $HOME/.apt && \
     rm $HOME/dra.deb
 
-  # Ensure dra install path exists
-  mkdir -p $HOME/.local/bin
+  source $HOME/.zshenv
 
+  # Ensure dra install path exists
+  mkdir --parents $HOME/.local/bin
+
+  curl --fail --location --show-error --silent \
+    --output $HOME/fastfetch.deb \
+    https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.deb && \
+    dpkg-deb --extract $HOME/fastfetch.deb $HOME/.apt && \
+    rm $HOME/fastfetch.deb &
   dra eza-community/eza &
-  dra fastfetch-cli/fastfetch &
   dra junegunn/fzf &
+  dra sharkdp/fd &
   dra xxxserxxx/gotop &
-  dra gsamokovarov/jump && mv $HOME/.local/bin/jump* $HOME/.local/bin/jump &
+  (dra gsamokovarov/jump && [ -f $HOME/.local/bin/jump ] || mv $HOME/.local/bin/jump* $HOME/.local/bin/jump) &
 
   wait
 }
 
 install_npm_packages() {
-  curl -fsSL https://nodejs.org/dist/v20.18.0/node-v20.18.0-linux-x64.tar.xz | \
-    tar -C $HOME/.apt/usr -Jx --strip-components=1
+  local node_version=$(curl --fail --location --show-error --silent https://nodejs.org/dist/index.json | jq --raw-output 'first(.[] | select(.lts != false) | .version)')
+  mkdir --parents $HOME/.apt/usr
+  curl --fail --location --show-error --silent https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.xz | \
+    tar --directory $HOME/.apt/usr --extract --strip-components 1 --xz
+
+  source $HOME/.zshenv
 
   npm install --global \
     clipboard-cli \
@@ -81,7 +100,7 @@ install_npm_packages() {
 }
 
 install_python_packages() {
-  curl -fsSL https://astral.sh/uv/install.sh | command sh
+  curl --fail --location --show-error --silent https://astral.sh/uv/install.sh | command sh
 
   uv tool install posting &
   uv tool install shell-gpt &
@@ -91,7 +110,7 @@ install_python_packages() {
 }
 
 install_tmux_packages() {
-  git clone https://github.com/tmux-plugins/tpm $HOME/.tmux/plugins/tpm
+  git clone --depth 1 https://github.com/tmux-plugins/tpm $HOME/.tmux/plugins/tpm
   $HOME/.tmux/plugins/tpm/bin/install_plugins
 }
 
@@ -108,11 +127,11 @@ if ! command -v batcat >/dev/null; then
 fi
 
 # If expected dotfiles repository is not found, install dotfiles
-if ! [ -d "$HOME/.config/vcsh/repo.d/dotfiles-tmux.git" ]; then
+if [ ! -d $HOME/.config/vcsh/repo.d/dotfiles-tmux.git ]; then
   install_dotfiles
 fi
 
 # If expected tmux package is not found, install tmux packages
-if ! [ -d "$HOME/.tmux/plugins/tpm" ]; then
+if [ ! -d $HOME/.tmux/plugins/tpm ]; then
   install_tmux_packages
 fi
