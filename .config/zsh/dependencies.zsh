@@ -1,44 +1,40 @@
 install_apt_get_packages() {
-  local packages=(
-    bat
-    bc
-    colorized-logs
-    curl
-    figlet
-    grc
-    htop
-    jq
-    keychain
-    libatomic1
-    nano
-    ncdu
-    python3-libtmux
-    ripgrep
-    tmux
-    tree
-    unzip
-    vcsh
-    wget
-    xz-utils
-  )
-
-  if sudo --non-interactive true 2>/dev/null; then
-    sudo apt-get update -qq && \
-      sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -qq "${packages[@]}"
+  if sudo -n true 2>/dev/null; then
+    sudo apt-get update -qq
+    local apt_install=(sudo env DEBIAN_FRONTEND=noninteractive apt-get install -qq)
+  elif command -v apt-get-userspace >/dev/null; then
+    local apt_install=(apt-get-userspace)
   else
-    if command -v apt-get-userspace >/dev/null; then
-      apt-get-userspace "${packages[@]}"
-    else
-      local tmp_apt=$(mktemp)
-      curl --fail --location --show-error --silent \
-        --output $tmp_apt \
-        https://raw.githubusercontent.com/sabrehagen/dotfiles-scripts/master/.local/bin/apt-get-userspace
-      chmod +x $tmp_apt
-      $tmp_apt "${packages[@]}"
-      rm --force $tmp_apt
-    fi
-    source $HOME/.zshenv
+    local tmp_apt=$(mktemp)
+    curl -fsSL -o $tmp_apt https://raw.githubusercontent.com/sabrehagen/dotfiles-scripts/master/.local/bin/apt-get-userspace
+    chmod +x $tmp_apt
+    local apt_install=($tmp_apt)
   fi
+
+  $apt_install \
+    bat \
+    bc \
+    colorized-logs \
+    curl \
+    figlet \
+    grc \
+    htop \
+    jq \
+    keychain \
+    libatomic1 \
+    nano \
+    ncdu \
+    python3-libtmux \
+    ripgrep \
+    tmux \
+    tree \
+    unzip \
+    vcsh \
+    wget \
+    xz-utils
+
+  test ${tmp_apt:+x} && rm -rf $tmp_apt
+  source $HOME/.zshenv
 }
 
 install_dotfiles() {
@@ -56,22 +52,18 @@ install_dotfiles() {
 }
 
 install_github_releases() {
-  local dra_version=$(curl --fail --head --location --output /dev/null --silent --write-out '%{url_effective}' https://github.com/devmatteini/dra/releases/latest | xargs basename)
-  curl --fail --location --show-error --silent \
-    --output $HOME/dra.deb \
-    https://github.com/devmatteini/dra/releases/download/$dra_version/dra_${dra_version}-1_amd64.deb && \
-    mkdir --parents $HOME/.apt && \
+  local dra_version=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/devmatteini/dra/releases/latest | xargs basename)
+  curl -fsSL -o $HOME/dra.deb https://github.com/devmatteini/dra/releases/download/$dra_version/dra_${dra_version}-1_amd64.deb && \
+    mkdir -p $HOME/.apt && \
     dpkg-deb --extract $HOME/dra.deb $HOME/.apt && \
     rm $HOME/dra.deb
 
   source $HOME/.zshenv
 
   # Ensure dra install path exists
-  mkdir --parents $HOME/.local/bin
+  mkdir -p $HOME/.local/bin
 
-  curl --fail --location --show-error --silent \
-    --output $HOME/fastfetch.deb \
-    https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.deb && \
+  curl -fsSL -o $HOME/fastfetch.deb https://github.com/fastfetch-cli/fastfetch/releases/latest/download/fastfetch-linux-amd64.deb && \
     dpkg-deb --extract $HOME/fastfetch.deb $HOME/.apt && \
     rm $HOME/fastfetch.deb &
   dra eza-community/eza &
@@ -84,9 +76,9 @@ install_github_releases() {
 }
 
 install_npm_packages() {
-  local node_version=$(curl --fail --location --show-error --silent https://nodejs.org/dist/index.json | jq --raw-output 'first(.[] | select(.lts != false) | .version)')
-  mkdir --parents $HOME/.apt/usr
-  curl --fail --location --show-error --silent https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.xz | \
+  local node_version=$(curl -fsSL https://nodejs.org/dist/index.json | jq --raw-output 'first(.[] | select(.lts != false) | .version)')
+  mkdir -p $HOME/.apt/usr
+  curl -fsSL https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.xz | \
     tar --directory $HOME/.apt/usr --extract --strip-components 1 --xz
 
   source $HOME/.zshenv
@@ -99,16 +91,6 @@ install_npm_packages() {
     rebase-editor
 }
 
-install_python_packages() {
-  curl --fail --location --show-error --silent https://astral.sh/uv/install.sh | command sh
-
-  uv tool install posting &
-  uv tool install shell-gpt &
-  uv tool install tldr &
-
-  wait
-}
-
 install_tmux_packages() {
   git clone --depth 1 https://github.com/tmux-plugins/tpm $HOME/.tmux/plugins/tpm
   $HOME/.tmux/plugins/tpm/bin/install_plugins
@@ -118,7 +100,6 @@ install_dependencies() {
   install_apt_get_packages
   install_github_releases
   install_npm_packages
-  install_python_packages
 }
 
 # If expected system dependency is not found, install system dependencies
